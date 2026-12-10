@@ -1,3 +1,4 @@
+import time
 import json
 from datetime import datetime
 from pathlib import Path
@@ -9,15 +10,23 @@ from utils.logger import get_logger
 logger = get_logger(__name__)
 API_URL = "https://dummyjson.com/carts"
 
-def extract_carts(page_size=50):
+def fetch_page(params, attempts=3):
+    for attempt in range(1, attempts + 1):
+        try:
+            response = requests.get(API_URL, params=params, timeout=60)
+            response.raise_for_status()
+            return response.json()
+        except (requests.ConnectionError, requests.Timeout) as error:
+            logger.warning("Attempt %d failed: %s", attempt, error)
+            if attempt == attempts:
+                raise
+            time.sleep(5)
+
+def extract_carts(page_size=20):
     carts, skip = [], 0
 
     while True:
-        response = requests.get(
-            API_URL, params={"limit": page_size, "skip": skip}, timeout=30
-        )
-        response.raise_for_status()
-        data = response.json()
+        data = fetch_page({"limit": page_size, "skip": skip})
         carts.extend(data["carts"])
         skip += len(data["carts"])
 
